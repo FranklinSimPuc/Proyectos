@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dimensionamiento BESS — Battery Energy Storage System</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --c-bg:       #ffffff;
+    --c-bg2:      #f5f5f3;
+    --c-bg3:      #eeede9;
+    --c-border:   rgba(0,0,0,0.12);
+    --c-border2:  rgba(0,0,0,0.22);
+    --c-txt:      #1a1a18;
+    --c-txt2:     #5a5a56;
+    --c-txt3:     #9a9a94;
+    --c-info:     #185FA5;
+    --c-info-bg:  #E6F1FB;
+    --c-success:  #0F6E56;
+    --c-success-bg:#E1F5EE;
+    --c-warn:     #854F0B;
+    --c-warn-bg:  #FAEEDA;
+    --c-danger:   #A32D2D;
+    --c-danger-bg:#FCEBEB;
+    --r-md:       8px;
+    --r-lg:       12px;
+    --r-xl:       16px;
+    --font-sans:  'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono:  'Consolas', 'Courier New', monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --c-bg:      #1e1e1c;
+      --c-bg2:     #272725;
+      --c-bg3:     #2e2e2c;
+      --c-border:  rgba(255,255,255,0.10);
+      --c-border2: rgba(255,255,255,0.20);
+      --c-txt:     #f0efe9;
+      --c-txt2:    #a8a8a0;
+      --c-txt3:    #686860;
+      --c-info:    #85B7EB;
+      --c-info-bg: #042C53;
+      --c-success: #5DCAA5;
+      --c-success-bg:#04342C;
+      --c-warn:    #FAC775;
+      --c-warn-bg: #412402;
+      --c-danger:  #F09595;
+      --c-danger-bg:#501313;
+    }
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--c-bg3);
+    color: var(--c-txt);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── Header ── */
+  .app-header {
+    background: var(--c-bg);
+    border-bottom: 0.5px solid var(--c-border);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .app-header i { font-size: 26px; color: var(--c-info); }
+  .app-header h1 { font-size: 18px; font-weight: 600; color: var(--c-txt); }
+  .app-header p  { font-size: 12px; color: var(--c-txt3); margin-top: 1px; }
+  .header-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .btn-print {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; padding: 7px 14px;
+    border: 0.5px solid var(--c-border2); border-radius: var(--r-md);
+    background: var(--c-bg2); color: var(--c-txt2); cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-print:hover { background: var(--c-bg3); }
+  .version-tag {
+    font-size: 11px; padding: 3px 9px;
+    background: var(--c-info-bg); color: var(--c-info);
+    border-radius: var(--r-md); font-weight: 500;
+  }
+
+  /* ── Layout ── */
+  .app-body {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 18px;
+    padding: 20px 28px 40px;
+    max-width: 1280px;
+    margin: 0 auto;
+    align-items: start;
+  }
+
+  /* ── Panels ── */
+  .panel {
+    background: var(--c-bg);
+    border: 0.5px solid var(--c-border);
+    border-radius: var(--r-xl);
+    padding: 18px 16px;
+  }
+  .panel + .panel { margin-top: 14px; }
+
+  .section { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 0.5px solid var(--c-border); }
+  .section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+  h2 { font-size: 15px; font-weight: 600; color: var(--c-txt); margin-bottom: 12px; }
+  h3 {
+    font-size: 11px; font-weight: 600; color: var(--c-txt3);
+    text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 5px;
+  }
+  h3 i { font-size: 14px; }
+
+  /* ── Form elements ── */
+  label { font-size: 12px; color: var(--c-txt2); display: block; margin-bottom: 4px; }
+  input[type=number], select {
+    width: 100%; font-size: 13px; padding: 7px 10px;
+    border: 0.5px solid var(--c-border2); border-radius: var(--r-md);
+    background: var(--c-bg); color: var(--c-txt); outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    font-family: var(--font-sans);
+  }
+  input[type=number]:focus, select:focus {
+    border-color: var(--c-info);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-info) 15%, transparent);
+  }
+  .field { margin-bottom: 11px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* ── Chemistry selector ── */
+  .chemistry-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chem-btn {
+    font-size: 12px; padding: 5px 11px;
+    border: 0.5px solid var(--c-border2); border-radius: var(--r-md);
+    background: var(--c-bg2); color: var(--c-txt2); cursor: pointer;
+    transition: all .15s; font-family: var(--font-sans); font-weight: 500;
+  }
+  .chem-btn:hover { background: var(--c-bg3); }
+  .chem-btn.active {
+    border-color: var(--c-info); background: var(--c-info-bg); color: var(--c-info);
+  }
+
+  /* ── Calc button ── */
+  .calc-btn {
+    width: 100%; padding: 11px; background: var(--c-info); color: #fff;
+    border: none; border-radius: var(--r-md); font-size: 14px; font-weight: 600;
+    cursor: pointer; margin-top: 10px; display: flex; align-items: center;
+    justify-content: center; gap: 8px; transition: opacity .15s; font-family: var(--font-sans);
+  }
+  .calc-btn:hover { opacity: .88; }
+  .calc-btn i { font-size: 18px; }
+
+  /* ── Results ── */
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px; margin-bottom: 18px;
+  }
+  .metric { background: var(--c-bg2); border-radius: var(--r-md); padding: 14px 12px; }
+  .metric-label { font-size: 10px; color: var(--c-txt3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .06em; }
+  .metric-val { font-size: 24px; font-weight: 600; color: var(--c-txt); line-height: 1.1; }
+  .metric-unit { font-size: 11px; color: var(--c-txt2); margin-top: 2px; }
+  .metric.accent .metric-val { color: var(--c-info); }
+
+  /* ── Component tables ── */
+  .comp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  .comp-block h2 { font-size: 13px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .comp-block h2 i { font-size: 15px; color: var(--c-info); }
+
+  .ctable { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .ctable th {
+    text-align: left; color: var(--c-txt3); font-size: 10px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .05em;
+    padding: 5px 7px; border-bottom: 0.5px solid var(--c-border);
+  }
+  .ctable td { padding: 6px 7px; border-bottom: 0.5px solid var(--c-border); color: var(--c-txt); vertical-align: top; }
+  .ctable td:first-child { color: var(--c-txt2); width: 46%; }
+  .ctable tr:last-child td { border-bottom: none; }
+  .ctable td strong { color: var(--c-info); }
+
+  /* ── Badges ── */
+  .badge { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: var(--r-md); font-weight: 600; }
+  .badge-info    { background: var(--c-info-bg);    color: var(--c-info);    }
+  .badge-success { background: var(--c-success-bg); color: var(--c-success); }
+  .badge-warn    { background: var(--c-warn-bg);    color: var(--c-warn);    }
+  .badge-danger  { background: var(--c-danger-bg);  color: var(--c-danger);  }
+
+  /* ── Warn box ── */
+  .warn-box {
+    background: var(--c-warn-bg); border: 0.5px solid var(--c-warn);
+    border-radius: var(--r-md); padding: 10px 12px;
+    font-size: 12px; color: var(--c-warn); margin-bottom: 14px;
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .warn-box i { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── SLD diagram ── */
+  .sld-panel { background: var(--c-bg); border: 0.5px solid var(--c-border); border-radius: var(--r-xl); padding: 18px 16px; margin-top: 14px; }
+  .sld-wrap { overflow-x: auto; }
+
+  /* ── Footer note ── */
+  .footer-note {
+    background: var(--c-bg2); border-radius: var(--r-md);
+    padding: 10px 14px; font-size: 11px; color: var(--c-txt3);
+    margin-top: 14px; line-height: 1.6;
+  }
+  .footer-note strong { color: var(--c-txt2); }
+
+  /* ── Empty state ── */
+  .empty-state { text-align: center; padding: 50px 20px; color: var(--c-txt3); }
+  .empty-state i { font-size: 48px; display: block; margin-bottom: 14px; color: var(--c-border2); }
+  .empty-state p { font-size: 14px; }
+  .empty-state span { font-size: 12px; }
+
+  /* ── Print ── */
+  @media print {
+    .app-header .header-right, .calc-btn, .chem-btn, input, select { display: none !important; }
+    .app-body { grid-template-columns: 1fr; }
+    body { background: #fff; }
+    .panel, .sld-panel { border: 1px solid #ddd; page-break-inside: avoid; }
+  }
+
+  @media (max-width: 900px) {
+    .app-body { grid-template-columns: 1fr; padding: 14px; }
+    .comp-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="app-header">
+  <i class="ti ti-battery-charging"></i>
+  <div>
+    <h1>Dimensionamiento BESS</h1>
+    <p>Battery Energy Storage System — Calculadora de componentes v1.0</p>
+  </div>
+  <div class="header-right">
+    <span class="version-tag">Ingeniería</span>
+    <button class="btn-print" onclick="window.print()">
+      <i class="ti ti-printer"></i> Imprimir / PDF
+    </button>
+  </div>
+</header>
+
+<!-- ═══ BODY ═══ -->
+<main class="app-body">
+
+  <!-- ─── INPUT PANEL ─── -->
+  <aside>
+    <div class="panel">
+
+      <!-- Requerimientos de carga -->
+      <div class="section">
+        <h3><i class="ti ti-plug"></i> Requerimientos de carga</h3>
+        <div class="field">
+          <label for="p_load">Potencia de carga (kW)</label>
+          <input type="number" id="p_load" value="500" min="1" step="10">
+        </div>
+        <div class="field">
+          <label for="t_backup">Tiempo de respaldo (h)</label>
+          <input type="number" id="t_backup" value="4" min="0.5" step="0.5">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="pf">Factor de potencia</label>
+            <input type="number" id="pf" value="0.92" min="0.7" max="1" step="0.01">
+          </div>
+          <div class="field">
+            <label for="fd">Factor de demanda (%)</label>
+            <input type="number" id="fd" value="85" min="10" max="100" step="1">
+          </div>
+        </div>
+        <div class="field">
+          <label for="v_ac">Tensión AC del sistema (V)</label>
+          <select id="v_ac">
+            <option value="220">220 V — Monofásico</option>
+            <option value="380" selected>380 V — Trifásico BT</option>
+            <option value="400">400 V — Trifásico BT</option>
+            <option value="480">480 V — Trifásico BT</option>
+            <option value="13800">13.8 kV — Media tensión</option>
+            <option value="22900">22.9 kV — Media tensión</option>
+            <option value="34500">34.5 kV — Media tensión</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Química de batería -->
+      <div class="section">
+        <h3><i class="ti ti-atom"></i> Química de batería</h3>
+        <div class="field">
+          <label>Tecnología</label>
+          <div class="chemistry-btns" id="chem-btns">
+            <button class="chem-btn active" data-chem="lfp"  onclick="selectChem(this)">LFP</button>
+            <button class="chem-btn"        data-chem="nmc"  onclick="selectChem(this)">NMC</button>
+            <button class="chem-btn"        data-chem="nca"  onclick="selectChem(this)">NCA</button>
+            <button class="chem-btn"        data-chem="pb"   onclick="selectChem(this)">Pb-Ácido</button>
+            <button class="chem-btn"        data-chem="nas"  onclick="selectChem(this)">NaS</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="v_cell">Tensión celda (V)</label>
+            <input type="number" id="v_cell" value="3.2" min="1" step="0.1">
+          </div>
+          <div class="field">
+            <label for="c_cell">Capacidad celda (Ah)</label>
+            <input type="number" id="c_cell" value="280" min="1" step="10">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="dod">DoD (%)</label>
+            <input type="number" id="dod" value="90" min="10" max="100" step="1">
+          </div>
+          <div class="field">
+            <label for="eta_bat">Efic. batería (%)</label>
+            <input type="number" id="eta_bat" value="95" min="70" max="100" step="1">
+          </div>
+        </div>
+        <div class="field">
+          <label for="cycle_life">Vida útil (ciclos)</label>
+          <input type="number" id="cycle_life" value="6000" min="100" step="100">
+        </div>
+      </div>
+
+      <!-- PCS / Inversor -->
+      <div class="section">
+        <h3><i class="ti ti-cpu"></i> Sistema de conversión (PCS)</h3>
+        <div class="field">
+          <label for="v_dc">Tensión bus DC (V)</label>
+          <select id="v_dc">
+            <option value="48">48 V</option>
+            <option value="96">96 V</option>
+            <option value="192">192 V</option>
+            <option value="384" selected>384 V</option>
+            <option value="500">500 V</option>
+            <option value="768">768 V</option>
+            <option value="1000">1000 V</option>
+            <option value="1500">1500 V</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="eta_inv">Efic. inversor (%)</label>
+            <input type="number" id="eta_inv" value="97" min="80" max="100" step="0.5">
+          </div>
+          <div class="field">
+            <label for="c_rate">C-Rate</label>
+            <input type="number" id="c_rate" value="0.5" min="0.1" max="4" step="0.1">
+          </div>
+        </div>
+        <div class="field">
+          <label for="ks">Factor de seguridad</label>
+          <input type="number" id="ks" value="1.15" min="1.0" max="1.5" step="0.01">
+        </div>
+      </div>
+
+      <!-- Parámetros adicionales -->
+      <div class="section">
+        <h3><i class="ti ti-settings"></i> Parámetros adicionales</h3>
+        <div class="field">
+          <label for="aging">Degradación batería (%/año)</label>
+          <input type="number" id="aging" value="2.5" min="0.5" max="10" step="0.5">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="years">Años de operación</label>
+            <input type="number" id="years" value="15" min="1" max="30" step="1">
+          </div>
+          <div class="field">
+            <label for="temp">Temp. ambiente (°C)</label>
+            <input type="number" id="temp" value="25" min="-20" max="60" step="1">
+          </div>
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calculate()">
+        <i class="ti ti-calculator"></i>
+        Calcular dimensionamiento
+      </button>
+
+    </div><!-- /panel -->
+  </aside>
+
+  <!-- ─── RESULTS COLUMN ─── -->
+  <section id="results-col">
+    <div class="panel" id="results-panel">
+      <div class="empty-state">
+        <i class="ti ti-battery"></i>
+        <p>Configure los parámetros y presione <strong>Calcular</strong></p>
+        <span>El sistema dimensionará todos los componentes del BESS</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+/* ══════════════════════════════════════════════
+   BESS Sizing Engine — JavaScript
+   Lógica de cálculo de dimensionamiento
+   ══════════════════════════════════════════════ */
+
+const chemData = {
+  lfp: { v_cell:3.2,  c_cell:280, dod:90, eta_bat:95, cycles:6000, label:'LFP — LiFePO₄',       color:'#0F6E56' },
+  nmc: { v_cell:3.65, c_cell:200, dod:80, eta_bat:94, cycles:3000, label:'NMC — Li-NiMnCoO₂',   color:'#185FA5' },
+  nca: { v_cell:3.6,  c_cell:220, dod:80, eta_bat:93, cycles:2000, label:'NCA — Li-NiCoAlO₂',   color:'#3C3489' },
+  pb:  { v_cell:2.0,  c_cell:200, dod:50, eta_bat:80, cycles:800,  label:'Plomo-Ácido VRLA',     color:'#854F0B' },
+  nas: { v_cell:2.08, c_cell:630, dod:85, eta_bat:90, cycles:4500, label:'Sodio-Azufre (NaS)',   color:'#993C1D' },
+};
+
+let activeChem = 'lfp';
+
+function selectChem(btn) {
+  document.querySelectorAll('.chem-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  activeChem = btn.dataset.chem;
+  const d = chemData[activeChem];
+  document.getElementById('v_cell').value    = d.v_cell;
+  document.getElementById('c_cell').value    = d.c_cell;
+  document.getElementById('dod').value       = d.dod;
+  document.getElementById('eta_bat').value   = d.eta_bat;
+  document.getElementById('cycle_life').value= d.cycles;
+}
+
+function g(id) { return parseFloat(document.getElementById(id).value); }
+function fmt(n, dec=1)  { return isNaN(n) ? '—' : n.toFixed(dec); }
+function fmtI(n)        { return isNaN(n) ? '—' : Math.round(n).toLocaleString('es-PE'); }
+
+/* ── Cálculo principal ── */
+function calculate() {
+  const P_load  = g('p_load');
+  const t_back  = g('t_backup');
+  const pf      = g('pf');
+  const fd      = g('fd') / 100;
+  const v_ac    = g('v_ac');
+  const v_cell  = g('v_cell');
+  const c_cell  = g('c_cell');
+  const dod     = g('dod') / 100;
+  const eta_bat = g('eta_bat') / 100;
+  const v_dc    = g('v_dc');
+  const eta_inv = g('eta_inv') / 100;
+  const c_rate  = g('c_rate');
+  const ks      = g('ks');
+  const aging   = g('aging') / 100;
+  const years   = g('years');
+  const temp    = g('temp');
+
+  /* Demanda real */
+  const P_demand = P_load * fd;
+
+  /* Eficiencia global del sistema */
+  const eta_sys = eta_bat * eta_inv;
+
+  /* Energía requerida bruta */
+  const E_req = P_demand * t_back;
+
+  /* Factor de corrección por temperatura */
+  const temp_factor = temp > 35
+    ? 1 + (temp - 35) * 0.003
+    : temp < 15
+      ? 1 + (15 - temp) * 0.005
+      : 1.0;
+
+  /* Factor de envejecimiento (degradación lineal) */
+  const aging_factor = 1 / (1 - aging * years * 0.5);
+
+  /* Capacidad bruta del banco */
+  const E_gross = (E_req / (dod * eta_sys)) * ks * temp_factor * aging_factor;
+
+  /* Configuración del string */
+  const N_series  = Math.ceil(v_dc / v_cell);
+  const V_string  = N_series * v_cell;
+  const E_string  = (V_string * c_cell) / 1000;   /* kWh/string */
+
+  /* Número de strings en paralelo */
+  const N_strings = Math.ceil(E_gross / E_string);
+  const E_inst    = E_string * N_strings;
+  const N_cells   = N_series * N_strings;
+
+  /* Potencia máxima del BESS */
+  const P_bess    = E_inst * c_rate;
+  const P_inv_req = Math.max(P_demand, P_bess) * ks;
+  const S_inv_kva = P_inv_req / pf;
+
+  /* Número de inversores PCS */
+  const n_inv       = Math.ceil(S_inv_kva / 1000);
+  const s_inv_each  = Math.ceil(S_inv_kva / n_inv / 50) * 50;
+
+  /* Corrientes */
+  const I_dc = (P_inv_req * 1000) / v_dc;
+  const I_ac = v_ac < 1000
+    ? (P_inv_req * 1000) / (Math.sqrt(3) * v_ac)
+    : (P_inv_req * 1000) / (Math.sqrt(3) * v_ac);
+
+  /* Protecciones */
+  const I_dc_fuse = Math.ceil(I_dc * 1.25 / 10) * 10;
+  const I_ac_cb   = v_ac <= 1000 ? Math.ceil(I_ac * 1.25 / 10) * 10 : 0;
+
+  /* Transformador (si es media tensión) */
+  const need_trafo = v_ac > 1000;
+  const S_trafo    = need_trafo ? S_inv_kva * 1.15 : 0;
+
+  /* Huella */
+  const fp_bat = N_strings * 3.5;
+  const fp_pcs = S_inv_kva / 1000 * 4;
+  const fp_tot = (fp_bat + fp_pcs) * 1.3;
+
+  /* Peso estimado */
+  const w_bat = N_cells * 0.55;
+
+  render({
+    P_demand, E_req, E_gross, E_inst, E_string,
+    N_series, V_string, N_strings, N_cells,
+    P_bess, P_inv_req, S_inv_kva, n_inv, s_inv_each,
+    I_dc, I_ac, I_dc_fuse, I_ac_cb,
+    S_trafo, need_trafo,
+    fp_bat, fp_pcs, fp_tot, w_bat,
+    v_dc, v_ac, pf, dod, eta_sys, c_rate,
+    temp_factor, aging_factor, ks, years, temp,
+    eta_inv: eta_inv * 100, eta_bat: eta_bat * 100,
+  });
+}
+
+/* ── Renderizado de resultados ── */
+function render(r) {
+  const chem = chemData[activeChem];
+  const panel = document.getElementById('results-panel');
+
+  const warnTemp = r.temp > 40
+    ? `<div class="warn-box">
+         <i class="ti ti-alert-triangle"></i>
+         <span>Temperatura ambiente >40 °C — Se requiere sistema de refrigeración activo (HVAC). Factor aplicado: ×${r.temp_factor.toFixed(3)}</span>
+       </div>`
+    : '';
+
+  const trafoSection = r.need_trafo ? `
+<div class="comp-block" style="grid-column:1/-1">
+  <h2><i class="ti ti-transfer"></i> Transformador de potencia (Media Tensión)</h2>
+  <table class="ctable">
+    <tr><th>Parámetro</th><th>Valor</th></tr>
+    <tr><td>Potencia nominal</td><td><strong>${fmt(r.S_trafo,0)} kVA</strong></td></tr>
+    <tr><td>Relación de transformación</td><td>400 V / ${(r.v_ac/1000).toFixed(1)} kV</td></tr>
+    <tr><td>Tipo recomendado</td><td>Transformador distribución seco o en aceite</td></tr>
+    <tr><td>Grupo de conexión</td><td>Dyn11</td></tr>
+    <tr><td>Impedancia de cortocircuito</td><td>4–6%</td></tr>
+    <tr><td>Celda de MT</td><td><span class="badge badge-warn">Requiere seccionador + interruptor de MT</span></td></tr>
+    <tr><td>Relés de protección</td><td>50/51 (sobrecorriente), 67 (direccional), 27/59 (tensión)</td></tr>
+  </table>
+</div>` : '';
+
+  panel.innerHTML = `
+<h2 style="margin-bottom:6px">
+  <i class="ti ti-report-analytics" style="font-size:17px;vertical-align:-2px;margin-right:7px;color:var(--c-info)"></i>
+  Resultados del dimensionamiento
+</h2>
+<p style="font-size:12px;color:var(--c-txt3);margin-bottom:14px">
+  Tecnología: <strong style="color:var(--c-txt2)">${chem.label}</strong>
+  &nbsp;·&nbsp; Demanda real: <strong style="color:var(--c-txt2)">${fmt(r.P_demand,1)} kW</strong>
+  &nbsp;·&nbsp; Respaldo: <strong style="color:var(--c-txt2)">${fmt(r.E_req,1)} kWh requeridos</strong>
+</p>
+
+${warnTemp}
+
+<!-- KPIs principales -->
+<div class="results-grid">
+  <div class="metric accent">
+    <div class="metric-label">Capacidad instalada</div>
+    <div class="metric-val">${fmt(r.E_inst,1)}</div>
+    <div class="metric-unit">kWh brutos</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Energía utilizable</div>
+    <div class="metric-val">${fmt(r.E_inst * (g('dod')/100),1)}</div>
+    <div class="metric-unit">kWh (${g('dod')}% DoD)</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Potencia PCS</div>
+    <div class="metric-val">${fmt(r.S_inv_kva,0)}</div>
+    <div class="metric-unit">kVA nominal</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Strings en paralelo</div>
+    <div class="metric-val">${r.N_strings}</div>
+    <div class="metric-unit">×${r.N_series} celdas en serie</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Total de celdas</div>
+    <div class="metric-val">${fmtI(r.N_cells)}</div>
+    <div class="metric-unit">unidades</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Área total estimada</div>
+    <div class="metric-val">${fmt(r.fp_tot,0)}</div>
+    <div class="metric-unit">m² (con pasillos)</div>
+  </div>
+</div>
+
+<!-- Componentes en grid -->
+<div class="comp-grid">
+
+  <!-- Banco de baterías -->
+  <div class="comp-block">
+    <h2><i class="ti ti-battery"></i> Banco de baterías</h2>
+    <table class="ctable">
+      <tr><th>Parámetro</th><th>Valor</th></tr>
+      <tr><td>Capacidad bruta</td><td><strong>${fmt(r.E_inst,2)} kWh</strong></td></tr>
+      <tr><td>Capacidad utilizable</td><td>${fmt(r.E_inst*(g('dod')/100),2)} kWh</td></tr>
+      <tr><td>Configuración</td><td><span class="badge badge-info">${r.N_series}S × ${r.N_strings}P</span></td></tr>
+      <tr><td>Tensión de string</td><td>${fmt(r.V_string,1)} V</td></tr>
+      <tr><td>Energía por string</td><td>${fmt(r.E_string,3)} kWh</td></tr>
+      <tr><td>Celdas totales</td><td>${fmtI(r.N_cells)} ud.</td></tr>
+      <tr><td>Peso estimado</td><td>~${fmt(r.w_bat/1000,2)} toneladas</td></tr>
+      <tr><td>Área baterías</td><td>~${fmt(r.fp_bat,1)} m²</td></tr>
+    </table>
+  </div>
+
+  <!-- PCS / Inversor -->
+  <div class="comp-block">
+    <h2><i class="ti ti-cpu"></i> PCS / Inversor bidireccional</h2>
+    <table class="ctable">
+      <tr><th>Parámetro</th><th>Valor</th></tr>
+      <tr><td>Potencia activa</td><td><strong>${fmt(r.P_inv_req,1)} kW</strong></td></tr>
+      <tr><td>Potencia aparente</td><td>${fmt(r.S_inv_kva,1)} kVA</td></tr>
+      <tr><td>Pot. BESS (C-rate ${r.c_rate}C)</td><td>${fmt(r.P_bess,1)} kW</td></tr>
+      <tr><td>Unidades PCS</td><td>${r.n_inv} × ${r.s_inv_each} kVA</td></tr>
+      <tr><td>Tensión DC entrada</td><td>${g('v_dc')} V</td></tr>
+      <tr><td>Tensión AC salida</td><td>${g('v_ac') > 1000 ? (g('v_ac')/1000).toFixed(1)+' kV' : g('v_ac')+' V'}</td></tr>
+      <tr><td>Corriente DC máx.</td><td>${fmt(r.I_dc,1)} A</td></tr>
+      <tr><td>Corriente AC máx.</td><td>${fmt(r.I_ac,1)} A</td></tr>
+      <tr><td>Eficiencia</td><td>${fmt(r.eta_inv,1)} %</td></tr>
+    </table>
+  </div>
+
+  <!-- BMS -->
+  <div class="comp-block">
+    <h2><i class="ti ti-circuit-board"></i> BMS — Gestión de baterías</h2>
+    <table class="ctable">
+      <tr><th>Parámetro</th><th>Valor</th></tr>
+      <tr><td>Arquitectura</td><td>Maestro/esclavo distribuido</td></tr>
+      <tr><td>Módulos esclavo (BMU)</td><td>${r.N_strings} unidades</td></tr>
+      <tr><td>Celdas monit./esclavo</td><td>${r.N_series} canales</td></tr>
+      <tr><td>Total canales</td><td>${fmtI(r.N_cells)} canales</td></tr>
+      <tr><td>Protocolos</td><td>CAN Bus 2.0 / RS485 / Modbus TCP</td></tr>
+      <tr><td>Balanceo</td><td>Activo + pasivo (disipativo)</td></tr>
+      <tr><td>Funciones principales</td><td>SOC, SOH, SOP, SOS, temperatura, aislamiento</td></tr>
+      <tr><td>Protecciones</td><td>Sobrecarga, sobredescarga, sobretensión de celda, sobrecorriente, cortocircuito, temperatura</td></tr>
+    </table>
+  </div>
+
+  <!-- Protecciones -->
+  <div class="comp-block">
+    <h2><i class="ti ti-shield-check"></i> Protecciones eléctricas</h2>
+    <table class="ctable">
+      <tr><th>Componente</th><th>Especificación</th></tr>
+      <tr><td>Fusible / contactor DC</td><td>${fmtI(r.I_dc_fuse)} A — ${g('v_dc')} VDC</td></tr>
+      ${r.I_ac_cb > 0 ? `<tr><td>Interruptor ACB/MCCB</td><td>${fmtI(r.I_ac_cb)} A — ${g('v_ac')} V BT</td></tr>` : ''}
+      ${r.need_trafo ? `<tr><td>Relé de protección MT</td><td>50/51, 67, 27/59, 81 — IEC 61850</td></tr>` : ''}
+      <tr><td>Protector sobretensión</td><td>SPD Tipo 1+2 en DC y AC</td></tr>
+      <tr><td>Monitor de aislamiento</td><td>IMD — ISO 6469 / IEC 61557-8</td></tr>
+      <tr><td>Busbares DC</td><td>Cu aislado ${g('v_dc')} VDC (XLPE)</td></tr>
+      <tr><td>Tierra de protección</td><td>Sistema TT o IT según IEC 60364</td></tr>
+      <tr><td>Pararrayos</td><td>Clase I/II según IEC 62305</td></tr>
+    </table>
+  </div>
+
+  <!-- Auxiliares -->
+  <div class="comp-block">
+    <h2><i class="ti ti-air-conditioning"></i> Sistemas auxiliares</h2>
+    <table class="ctable">
+      <tr><th>Sistema</th><th>Especificación</th></tr>
+      <tr><td>HVAC / Climatización</td><td>${r.temp > 35
+        ? '<span class="badge badge-warn">Refrigeración activa (≥1.5 kW/m²)</span>'
+        : '<span class="badge badge-success">Climatización ±5 °C del set point</span>'}</td></tr>
+      <tr><td>Detección incendios</td><td>VESDA (detección temprana de humo)</td></tr>
+      <tr><td>Supresión incendios</td><td>FM-200 / Novec 1230 (limpio)</td></tr>
+      <tr><td>EMS / SCADA</td><td>Sistema de gestión energética + telemetría</td></tr>
+      <tr><td>UPS auxiliar</td><td>BMS + controles + comm (>2h autonomía)</td></tr>
+      <tr><td>Iluminación emergencia</td><td>IEC 60364 / NFPA 70E</td></tr>
+      <tr><td>Área PCS y tableros</td><td>~${fmt(r.fp_pcs,1)} m²</td></tr>
+    </table>
+  </div>
+
+  <!-- EMS / Comunicaciones -->
+  <div class="comp-block">
+    <h2><i class="ti ti-network"></i> EMS / Comunicaciones</h2>
+    <table class="ctable">
+      <tr><th>Capa</th><th>Detalle</th></tr>
+      <tr><td>Protocolo campo</td><td>Modbus RTU/TCP, CAN Bus, IEC 60870-5-101/104</td></tr>
+      <tr><td>Protocolo SCADA</td><td>IEC 61850 (GOOSE + MMS) o DNP3</td></tr>
+      <tr><td>Integración red</td><td>IEEE 2030.5 / OpenADR 2.0</td></tr>
+      <tr><td>Funciones EMS</td><td>Peak shaving, frequency regulation, arbitraje, islanding</td></tr>
+      <tr><td>Ciberseguridad</td><td>IEC 62443 — Nivel SL-2</td></tr>
+      <tr><td>Reportería</td><td>Dashboard web + alertas + histórico de eventos</td></tr>
+    </table>
+  </div>
+
+  ${trafoSection}
+
+</div>
+
+<!-- Diagrama unifilar -->
+<div class="sld-panel">
+  <h2 style="margin-bottom:10px">
+    <i class="ti ti-topology-star" style="font-size:16px;vertical-align:-2px;margin-right:7px;color:var(--c-info)"></i>
+    Diagrama unifilar simplificado
+  </h2>
+  <div class="sld-wrap" id="sld-wrap"></div>
+</div>
+
+<!-- Nota de factores -->
+<div class="footer-note">
+  <strong>Factores de corrección aplicados:</strong>
+  Temperatura (${r.temp}°C): ×${r.temp_factor.toFixed(3)}
+  &nbsp;·&nbsp; Envejecimiento (${r.years} años @ ${g('aging')}%/año): ×${r.aging_factor.toFixed(3)}
+  &nbsp;·&nbsp; Seguridad: ×${r.ks}
+  &nbsp;·&nbsp; Eficiencia sistema: ${(r.eta_sys*100).toFixed(1)}%
+  &nbsp;·&nbsp; Eficiencia inversor: ${fmt(r.eta_inv,1)}%
+  &nbsp;·&nbsp; Eficiencia batería: ${fmt(r.eta_bat,1)}%
+  <br><br>
+  <strong>Normas de referencia:</strong>
+  IEC 62619 (seguridad baterías LiB) · IEC 62933 (BESS en red) · IEEE 1547 (interconexión distribuida)
+  · UL 9540 (sistemas BESS) · IEC 61439 (tableros) · NFPA 855 (instalación de sistemas ESS)
+  <br><br>
+  ⚠ Este dimensionamiento es de carácter preliminar. El diseño final requiere ingeniería de detalle,
+  estudios de cortocircuito, flujo de potencia, coordinación de protecciones y normativa local aplicable.
+</div>
+`;
+
+  renderSLD(r);
+}
+
+/* ── Diagrama unifilar SVG ── */
+function renderSLD(r) {
+  const vac = g('v_ac');
+  const needT = r.need_trafo;
+  const W = 680, H = 200;
+
+  const blocks = needT
+    ? [
+        {label:'Red AC',      sub:`${(vac/1000).toFixed(1)} kV`, color:'#185FA5', icon:'⚡'},
+        {label:'Celda MT',    sub:`Sec.+Interr.`,                color:'#3C3489', icon:'🔌'},
+        {label:'Trafo MT/BT', sub:`400V/${(vac/1000).toFixed(1)}kV`, color:'#0F6E56', icon:'⚙'},
+        {label:'PCS',         sub:`${Math.round(r.S_inv_kva)} kVA`, color:'#185FA5', icon:'🔄'},
+        {label:'Bus DC',      sub:`${g('v_dc')} V`,              color:'#854F0B', icon:'⏚'},
+        {label:'BMS',         sub:`${r.N_strings}×${r.N_series}S`, color:'#3C3489', icon:'💻'},
+        {label:'Banco Bat.',  sub:`${Math.round(r.E_inst)} kWh`,  color:'#0F6E56', icon:'🔋'},
+      ]
+    : [
+        {label:'Red AC',      sub:`${vac} V`,                     color:'#185FA5', icon:'⚡'},
+        {label:'Tablero AC',  sub:`ACB ${Math.round(r.I_ac)} A`,  color:'#3C3489', icon:'🔌'},
+        {label:'PCS',         sub:`${Math.round(r.S_inv_kva)} kVA`, color:'#185FA5', icon:'🔄'},
+        {label:'Bus DC',      sub:`${g('v_dc')} V`,               color:'#854F0B', icon:'⏚'},
+        {label:'BMS',         sub:`${r.N_strings}×${r.N_series}S`, color:'#3C3489', icon:'💻'},
+        {label:'Banco Bat.',  sub:`${Math.round(r.E_inst)} kWh`,  color:'#0F6E56', icon:'🔋'},
+      ];
+
+  const n = blocks.length;
+  const bw = 78, bh = 52;
+  const gap = (W - bw * n) / (n + 1);
+  const cy = H / 2;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" style="min-width:500px;font-family:system-ui,sans-serif">`;
+  svg += `<defs>
+    <marker id="arr" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto">
+      <path d="M0,0 L0,7 L8,3.5 z" fill="#888"/>
+    </marker>
+  </defs>`;
+
+  blocks.forEach((b, i) => {
+    const x = gap + i * (bw + gap);
+    const y = cy - bh / 2;
+    const c = b.color;
+    svg += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="7"
+              fill="${c}18" stroke="${c}" stroke-width="1.3"/>`;
+    svg += `<text x="${x+bw/2}" y="${y+16}" text-anchor="middle" font-size="12">${b.icon}</text>`;
+    svg += `<text x="${x+bw/2}" y="${y+29}" text-anchor="middle" font-size="9" font-weight="600" fill="${c}">${b.label}</text>`;
+    svg += `<text x="${x+bw/2}" y="${y+42}" text-anchor="middle" font-size="8" fill="${c}bb">${b.sub}</text>`;
+
+    if (i < blocks.length - 1) {
+      const x1 = x + bw, x2 = x + bw + gap;
+      const mx = (x1 + x2) / 2;
+      const isAC = i < (needT ? 3 : 2);
+      svg += `<line x1="${x1}" y1="${cy}" x2="${x2-8}" y2="${cy}"
+                stroke="#999" stroke-width="1.5" marker-end="url(#arr)"/>`;
+      svg += `<text x="${mx}" y="${cy-5}" text-anchor="middle" font-size="7.5" fill="#999">${isAC?'AC':'DC'}</text>`;
+    }
+  });
+
+  svg += `<text x="${W/2}" y="16" text-anchor="middle" font-size="10.5" font-weight="600" fill="#666">
+    Diagrama unifilar — BESS ${Math.round(r.E_inst)} kWh / ${Math.round(r.S_inv_kva)} kVA
+  </text>`;
+  svg += `<text x="${W/2}" y="${H-6}" text-anchor="middle" font-size="8" fill="#aaa">
+    Diagrama conceptual — requiere ingeniería de detalle para construcción
+  </text>`;
+  svg += '</svg>';
+
+  const wrap = document.getElementById('sld-wrap');
+  if (wrap) wrap.innerHTML = svg;
+}
+
+/* Calcular al cargar con valores por defecto */
+window.addEventListener('load', calculate);
+</script>
+</body>
+</html>
